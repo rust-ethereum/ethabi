@@ -27,7 +27,7 @@ use crate::no_std_prelude::*;
 use core::cmp::Ordering::{Equal, Less};
 
 #[cfg(feature = "serde")]
-use crate::{Error, ParamType};
+use crate::{Error, Int, ParamType, Uint};
 
 /// This trait should be used to parse string values as tokens.
 #[cfg(feature = "serde")]
@@ -44,8 +44,8 @@ pub trait Tokenizer {
 			ParamType::FixedBytes(len) => {
 				Self::tokenize_fixed_bytes(value.strip_prefix("0x").unwrap_or(value), len).map(Token::FixedBytes)
 			}
-			ParamType::Uint(_) => Self::tokenize_uint(value).map(Into::into).map(Token::Uint),
-			ParamType::Int(_) => Self::tokenize_int(value).map(Into::into).map(Token::Int),
+			ParamType::Uint(_) => Self::tokenize_uint(value).map(|v| Uint::from_big_endian(&v)).map(Token::Uint),
+			ParamType::Int(_) => Self::tokenize_int(value).map(|v| Int::from_big_endian(&v)).map(Token::Int),
 			ParamType::Array(ref p) => Self::tokenize_array(value, p).map(Token::Array),
 			ParamType::FixedArray(ref p, len) => Self::tokenize_fixed_array(value, p, len).map(Token::FixedArray),
 			ParamType::Tuple(ref p) => Self::tokenize_struct(value, p).map(Token::Tuple),
@@ -81,7 +81,7 @@ pub trait Tokenizer {
 		let mut last_is_array = false;
 
 		let mut params = param.iter();
-		for (pos, ch) in value.chars().enumerate() {
+		for (pos, ch) in value.char_indices() {
 			match ch {
 				'[' if !ignore => {
 					if array_nested == 0 {
@@ -179,7 +179,7 @@ pub trait Tokenizer {
 		let mut tuple_nested = 0isize;
 		let mut tuple_item_start = 1;
 		let mut last_is_tuple = false;
-		for (i, ch) in value.chars().enumerate() {
+		for (i, ch) in value.char_indices() {
 			match ch {
 				'(' if !ignore => {
 					if tuple_nested == 0 {
